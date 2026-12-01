@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Wing Flow Lab</title>
+<meta name="description" content="Watch air flow over a wing. Change the aerofoil's shape and angle of attack and see lift, drag and pitching moment change live.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cpath d=%27M6 36C14 22 40 20 60 34C40 36 20 38 6 36Z%27 fill=%27%232563eb%27/%3E%3Cpath d=%27M4 20h20M4 48h28%27 stroke=%27%2314b8a6%27 stroke-width=%274%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<style>
+  :root {
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --edge: #e2e5ea;
+    --ink: #111827;
+    --ink-dim: #4b5563;
+    --ink-faint: #6b7280;
+    --accent: #1d4ed8;
+    --lift: #2563eb;
+    --drag: #ea580c;
+    --moment: #a21caf;
+    --res: #111827;
+    --hot: #f59e0b;
+    --tunnel: #eef1f5;
+    --wing: #2f6fe0;
+    --wing-edge: #1e3a8a;
+    --track: #e5e7eb;
+    --warn-bg: #fef2f2;
+    --warn: #b91c1c;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0b0f17;
+      --card: #121826;
+      --edge: #1f2737;
+      --ink: #e5e7eb;
+      --ink-dim: #a1a9b8;
+      --ink-faint: #7b8496;
+      --accent: #60a5fa;
+      --lift: #60a5fa;
+      --drag: #fb923c;
+      --moment: #e879f9;
+      --res: #f3f4f6;
+      --hot: #fbbf24;
+      --tunnel: #0a0e16;
+      --wing: #3b82f6;
+      --wing-edge: #93c5fd;
+      --track: #263045;
+      --warn-bg: #2a1215;
+      --warn: #fca5a5;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink); }
+  body { font: 15px/1.45 Inter, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; }
+  a { color: var(--accent); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .wrap { max-width: 1320px; margin: 0 auto; padding: 0 16px; }
+
+  header { padding: 18px 0 10px; }
+  header .top { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  h1 { margin: 0; font-size: 26px; letter-spacing: -.01em; }
+  h1 .bar { display: block; height: 3px; width: 100%; margin-top: 6px; border-radius: 2px;
+    background: linear-gradient(90deg, var(--lift) 0 50%, var(--drag) 50% 100%); max-width: 260px; }
+  .sub { color: var(--ink-dim); margin: 8px 0 0; max-width: 760px; }
+  .back { font-size: 14px; color: var(--ink-faint); }
+
+  .layout { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 16px; align-items: start; padding-bottom: 32px; }
+  @media (max-width: 980px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 600px) { #flow { height: 54vh; } }
+
+  .card { background: var(--card); border: 1px solid var(--edge); border-radius: 12px; }
+  .stage { position: relative; overflow: hidden; }
+  #flow { display: block; width: 100%; height: min(62vh, 580px); min-height: 300px; touch-action: none; cursor: grab; border-radius: 12px; }
+  #flow.dragging { cursor: grabbing; }
+  .stage .hud { position: absolute; left: 12px; top: 10px; display: flex; gap: 6px; flex-wrap: wrap; pointer-events: none; }
+  .pill { font: 600 12px/1 system-ui, sans-serif; padding: 6px 9px; border-radius: 999px; background: color-mix(in srgb, var(--card) 85%, transparent); border: 1px solid var(--edge); color: var(--ink-dim); }
+  .pill.stall { background: var(--warn-bg); color: var(--warn); border-color: color-mix(in srgb, var(--warn) 40%, transparent); }
+  .stage .tools { position: absolute; right: 10px; top: 8px; display: flex; gap: 6px; }
+  .iconbtn { border: 1px solid var(--edge); background: color-mix(in srgb, var(--card) 85%, transparent); color: var(--ink); border-radius: 8px; height: 32px; min-width: 32px; padding: 0 9px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+  .iconbtn:hover { border-color: var(--ink-faint); }
+  .hint { color: var(--ink-faint); font-size: 13px; padding: 8px 12px 10px; border-top: 1px solid var(--edge); }
+
+  /* formula boxes */
+  .eqs { display: grid; grid-template-columns: repeat(6, minmax(0,1fr)); gap: 10px; margin-top: 14px; }
+  .eq { padding: 10px 12px; text-align: center; min-width: 0; }
+  .eq.w6 { grid-column: span 6; } .eq.w3 { grid-column: span 3; } .eq.w2 { grid-column: span 2; }
+  @media (max-width: 640px) { .eq.w3, .eq.w2 { grid-column: span 6; } }
+  .eq .f { font: 18px/1.3 "Cambria Math", "STIX Two Math", "Times New Roman", serif; white-space: nowrap; }
+  .eq .f i { font-style: italic; }
+  .eq .f sub { font-size: .65em; }
+  .frac { display: inline-flex; flex-direction: column; vertical-align: middle; text-align: center; margin: 0 2px; }
+  .frac > span:first-child { border-bottom: 1px solid currentColor; padding: 0 3px; }
+  .eq .v { margin-top: 6px; font: 600 13.5px/1.35 ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink-dim); overflow-wrap: anywhere; }
+  .eq .big { font: 700 20px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace; margin-top: 4px; }
+  .lab { display: grid; grid-template-columns: repeat(4, 1fr); font-size: 11.5px; color: var(--ink-faint); margin-top: 4px; }
+  .c-l { color: var(--lift); } .c-d { color: var(--drag); } .c-m { color: var(--moment); }
+
+  .stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 10px; margin-top: 10px; }
+  .stat { padding: 9px 12px; }
+  .stat .k { font-size: 12px; color: var(--ink-faint); }
+  .stat .n { font: 700 17px/1.3 ui-monospace, SFMono-Regular, Menlo, monospace; }
+
+  .charts { margin-top: 14px; padding: 10px 12px 12px; }
+  .tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 6px; }
+  .tab { border: 1px solid var(--edge); background: transparent; color: var(--ink-dim); border-radius: 8px; padding: 5px 10px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+  .tab.on { background: var(--ink); color: var(--card); border-color: var(--ink); }
+  #chart { display: block; width: 100%; height: 260px; touch-action: none; }
+  .chartnote { font-size: 12.5px; color: var(--ink-faint); margin-top: 4px; }
+
+  /* controls */
+  .panel { padding: 4px 14px 14px; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
+  @media (max-width: 980px) { .panel { position: static; max-height: none; } }
+  .panel h2 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-faint); margin: 16px 0 8px; }
+  .row { margin: 10px 0; }
+  .row .lbl { display: flex; justify-content: space-between; gap: 8px; font-size: 14px; margin-bottom: 4px; }
+  .row .lbl output { font: 600 13px ui-monospace, SFMono-Regular, Menlo, monospace; color: var(--ink); }
+  .row .note { font-size: 12px; color: var(--ink-faint); margin-top: 2px; }
+  input[type=range] { width: 100%; accent-color: var(--accent); margin: 0; height: 22px; }
+  select { width: 100%; padding: 7px 8px; border-radius: 8px; border: 1px solid var(--edge); background: var(--card); color: var(--ink); font: inherit; }
+  .checks { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 10px; font-size: 14px; }
+  .checks label { display: flex; gap: 6px; align-items: center; cursor: pointer; }
+  .seg { display: flex; border: 1px solid var(--edge); border-radius: 8px; overflow: hidden; }
+  .seg button { flex: 1; border: 0; background: transparent; color: var(--ink-dim); padding: 7px 4px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
+  .seg button.on { background: var(--ink); color: var(--card); }
+  .shape { width: 100%; height: 64px; display: block; margin-top: 6px; }
+  .about { font-size: 13px; color: var(--ink-dim); }
+  .about p { margin: 6px 0; }
+  details summary { cursor: pointer; font-weight: 600; font-size: 14px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="top">
+      <h1>Lift, Drag and Moment<span class="bar"></span></h1>
+      <a class="back" href="https://alexbaker0.github.io/">&larr; Alex's Lab</a>
+    </div>
+    <p class="sub">Air flowing over a wing section. Drag the wing to tilt it, drag the orange dot to change its camber and the white dot to change its thickness. Each streak of air is coloured by its speed.</p>
+  </header>
+
+  <div class="layout">
+    <main>
+      <div class="card stage">
+        <canvas id="flow" aria-label="Air flowing over the wing section"></canvas>
+        <div class="hud" id="hud"></div>
+        <div class="tools">
+          <button class="iconbtn" id="pause" title="Pause / play (space)">❚❚</button>
+        </div>
+        <div class="hint" id="hint">Drag the wing or its tail to set the angle of attack α. Dots: <b style="color:var(--hot)">●</b> camber, <b>○</b> thickness.</div>
+      </div>
+
+      <div class="eqs">
+        <div class="card eq w6">
+          <div class="f"><i>L</i> &nbsp;=&nbsp; <i>q</i><sub>∞</sub> &nbsp;×&nbsp; <i>S</i> &nbsp;×&nbsp; <i>C<sub>L</sub></i></div>
+          <div class="lab"><span>Lift</span><span>Dynamic pressure</span><span>Wing area</span><span>Lift coefficient</span></div>
+          <div class="v" id="eqL"></div>
+        </div>
+        <div class="card eq w3">
+          <div class="f"><i>D</i> = <i>q</i><sub>∞</sub><i>S C<sub>D</sub></i></div>
+          <div class="v" id="eqD"></div>
+        </div>
+        <div class="card eq w3">
+          <div class="f"><i>M</i> = <i>q</i><sub>∞</sub><i>S c C<sub>M</sub></i></div>
+          <div class="v" id="eqM"></div>
+        </div>
+        <div class="card eq w2">
+          <div class="f"><i>C<sub>L</sub></i> = <span class="frac"><span><i>L</i></span><span><i>q</i><sub>∞</sub><i>S</i></span></span></div>
+          <div class="big c-l" id="cl"></div>
+        </div>
+        <div class="card eq w2">
+          <div class="f"><i>C<sub>D</sub></i> = <span class="frac"><span><i>D</i></span><span><i>q</i><sub>∞</sub><i>S</i></span></span></div>
+          <div class="big c-d" id="cd"></div>
+        </div>
+        <div class="card eq w2">
+          <div class="f"><i>C<sub>M</sub></i> = <span class="frac"><span><i>M</i></span><span><i>q</i><sub>∞</sub><i>S c</i></span></span></div>
+          <div class="big c-m" id="cm"></div>
+        </div>
+        <div class="card eq w6">
+          <div class="f"><i>q</i><sub>∞</sub> = ½ <i>ρ</i><sub>∞</sub> <i>V</i><sub>∞</sub><sup>2</sup></div>
+          <div class="v" id="eqQ"></div>
+        </div>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="card charts">
+        <div class="tabs" id="tabs">
+          <button class="tab on" data-k="cl">C<sub>L</sub> vs α</button>
+          <button class="tab" data-k="cd">C<sub>D</sub> vs α</button>
+          <button class="tab" data-k="cm">C<sub>M</sub> vs α</button>
+          <button class="tab" data-k="polar">Drag polar</button>
+          <button class="tab" data-k="ld">L/D vs α</button>
+          <button class="tab" data-k="cp">Pressure C<sub>p</sub></button>
+        </div>
+        <canvas id="chart"></canvas>
+        <div class="chartnote" id="chartnote"></div>
+      </div>
+    </main>
+
+    <aside class="card panel">
+      <h2>Angle of attack</h2>
+      <div class="row">
+        <div class="lbl"><span>α</span><output id="o-a"></output></div>
+        <input type="range" id="a" min="-20" max="30" step="0.1" value="6">
+      </div>
+
+      <h2>Wing shape</h2>
+      <div class="row">
+        <select id="preset">
+          <option value="0,40,12">NACA 0012 · symmetric</option>
+          <option value="2,40,12">NACA 2412 · light aircraft</option>
+          <option value="4,40,12" selected>NACA 4412 · high lift</option>
+          <option value="4,40,15">NACA 4415</option>
+          <option value="6,40,9">NACA 6409 · thin, heavily cambered</option>
+          <option value="0,40,6">NACA 0006 · thin</option>
+          <option value="0,40,21">NACA 0021 · thick</option>
+          <option value="2,30,18">NACA 2318 · thick, forward camber</option>
+          <option value="0,40,1">Flat plate</option>
+          <option value="-4,40,12">NACA 4412 upside down</option>
+          <option value="custom" hidden>Custom</option>
+        </select>
+        <canvas class="shape" id="shape"></canvas>
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Camber</span><output id="o-m"></output></div>
+        <input type="range" id="m" min="-9" max="9" step="0.1" value="4">
+        <div class="note">How curved the wing is. Negative curves it the other way.</div>
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Position of max camber</span><output id="o-p"></output></div>
+        <input type="range" id="p" min="10" max="90" step="1" value="40">
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Thickness</span><output id="o-t"></output></div>
+        <input type="range" id="t" min="1" max="30" step="0.1" value="12">
+      </div>
+
+      <h2>Flight conditions</h2>
+      <div class="row">
+        <div class="lbl"><span>Airspeed V<sub>∞</sub></span><output id="o-v"></output></div>
+        <input type="range" id="v" min="5" max="120" step="1" value="50">
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Altitude</span><output id="o-h"></output></div>
+        <input type="range" id="h" min="0" max="12000" step="100" value="0">
+        <div class="note" id="n-rho"></div>
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Wing area S</span><output id="o-s"></output></div>
+        <input type="range" id="s" min="1" max="120" step="0.5" value="16">
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Chord c</span><output id="o-c"></output></div>
+        <input type="range" id="c" min="0.2" max="6" step="0.05" value="1.5">
+        <div class="note" id="n-span"></div>
+      </div>
+      <div class="row checks" style="grid-template-columns:1fr">
+        <label><input type="checkbox" id="finite" checked> Finite wing (tip vortices, induced drag)</label>
+      </div>
+
+      <h2>Show</h2>
+      <div class="row">
+        <div class="seg" id="mode">
+          <button data-k="particles" class="on">Particles</button>
+          <button data-k="lines">Streamlines</button>
+          <button data-k="none">Off</button>
+        </div>
+      </div>
+      <div class="row checks">
+        <label><input type="checkbox" id="sh-forces" checked> Forces</label>
+        <label><input type="checkbox" id="sh-surf" checked> Surface pressure</label>
+        <label><input type="checkbox" id="sh-field"> Pressure field</label>
+        <label><input type="checkbox" id="sh-camber" checked> Chord &amp; camber</label>
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Flow speed on screen</span><output id="o-speed"></output></div>
+        <input type="range" id="speed" min="0.1" max="2.5" step="0.05" value="1">
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Particles</span><output id="o-dens"></output></div>
+        <input type="range" id="dens" min="0.2" max="2" step="0.05" value="1">
+      </div>
+
+      <h2>How it works</h2>
+      <details class="about">
+        <summary>The physics</summary>
+        <p>The flow is found with a <b>vortex panel method</b>: the wing outline is split into 110 panels, each carrying a sheet of swirl. Their strengths are chosen so no air passes through the surface and the flow leaves the sharp trailing edge smoothly (the <b>Kutta condition</b>). The total swirl, or <i>circulation</i>, is what makes lift.</p>
+        <p>That is ideal, frictionless flow, which never stalls. On top of it the numbers use a simple model of the real air: skin friction from the Reynolds number, a little loss of lift from the boundary layer, and <b>stall</b>, where the flow tears away from the top surface and the wing ends up acting like a flat plate. Once that happens the picture adds a turbulent, separated wake.</p>
+        <p>With "Finite wing" on, the span is <i>S</i>/<i>c</i> and air spilling round the tips adds <b>induced drag</b> <i>C<sub>L</sub></i>²/(π e AR) and lowers the effective angle of attack.</p>
+        <p><i>C<sub>M</sub></i> is taken about the quarter-chord point (the pivot); a negative value pitches the nose down.</p>
+      </details>
+    </aside>
+  </div>
+</div>
+<script src="aero.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

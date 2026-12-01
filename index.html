@@ -123,6 +123,11 @@
   .seg button { flex: 1; border: 0; background: transparent; color: var(--ink-dim); padding: 7px 4px; font: 600 13px system-ui, sans-serif; cursor: pointer; }
   .seg button.on { background: var(--ink); color: var(--card); }
   .shape { width: 100%; height: 64px; display: block; margin-top: 6px; }
+  .seg.wrap { flex-wrap: wrap; }
+  .seg.wrap button { flex: 1 0 auto; min-width: 40px; }
+  .btn { width: 100%; border: 1px solid var(--edge); background: var(--ink); color: var(--card); border-radius: 8px; padding: 8px; font: 600 14px system-ui, sans-serif; cursor: pointer; }
+  .btn:hover { opacity: .9; }
+  .note.bad { color: var(--warn); }
   .about { font-size: 13px; color: var(--ink-dim); }
   .about p { margin: 6px 0; }
   details summary { cursor: pointer; font-weight: 600; font-size: 14px; }
@@ -135,7 +140,7 @@
       <h1>Lift, Drag and Moment<span class="bar"></span></h1>
       <a class="back" href="https://alexbaker0.github.io/">&larr; Alex's Lab</a>
     </div>
-    <p class="sub">Air flowing over a wing section. Drag the wing to tilt it, drag the orange dot to change its camber and the white dot to change its thickness. Each streak of air is coloured by its speed.</p>
+    <p class="sub">Air flowing over a wing section. Pick an airliner and drop the flaps, or design your own section. Drag the wing to tilt it, the orange dot to change its camber and the white dot to change its thickness. Each streak of air is coloured by its speed.</p>
   </header>
 
   <div class="layout">
@@ -146,7 +151,7 @@
         <div class="tools">
           <button class="iconbtn" id="pause" title="Pause / play (space)">❚❚</button>
         </div>
-        <div class="hint" id="hint">Drag the wing or its tail to set the angle of attack α. Dots: <b style="color:var(--hot)">●</b> camber, <b>○</b> thickness.</div>
+        <div class="hint" id="hint">Drag anywhere on the wing to set the angle of attack α. Dots: <b style="color:var(--hot)">●</b> camber, <b>○</b> thickness.</div>
       </div>
 
       <div class="eqs">
@@ -198,25 +203,75 @@
     </main>
 
     <aside class="card panel">
+      <h2>Aircraft</h2>
+      <div class="row">
+        <select id="ac"></select>
+        <div class="note" id="acNote"></div>
+      </div>
+      <div class="row" id="phaseRow" hidden>
+        <div class="seg" id="phase">
+          <button data-k="cruise">Cruise</button>
+          <button data-k="takeoff">Take-off</button>
+          <button data-k="landing">Landing</button>
+        </div>
+      </div>
+
       <h2>Angle of attack</h2>
       <div class="row">
         <div class="lbl"><span>α</span><output id="o-a"></output></div>
         <input type="range" id="a" min="-20" max="30" step="0.1" value="6">
       </div>
-
-      <h2>Wing shape</h2>
       <div class="row">
-        <select id="preset">
-          <option value="0,40,12">NACA 0012 · symmetric</option>
-          <option value="2,40,12">NACA 2412 · light aircraft</option>
-          <option value="4,40,12" selected>NACA 4412 · high lift</option>
-          <option value="4,40,15">NACA 4415</option>
-          <option value="6,40,9">NACA 6409 · thin, heavily cambered</option>
-          <option value="0,40,6">NACA 0006 · thin</option>
-          <option value="0,40,21">NACA 0021 · thick</option>
-          <option value="2,30,18">NACA 2318 · thick, forward camber</option>
-          <option value="0,40,1">Flat plate</option>
-          <option value="-4,40,12">NACA 4412 upside down</option>
+        <button class="btn" id="trim">Trim for level flight</button>
+        <div class="note" id="trimNote">Finds the α where lift equals the weight.</div>
+      </div>
+
+      <h2>Flaps &amp; slats</h2>
+      <div class="row" id="detentRow" hidden>
+        <div class="lbl"><span>Flap lever</span></div>
+        <div class="seg wrap" id="detents"></div>
+        <div class="note" id="o-det"></div>
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Slat angle</span><output id="o-slat"></output></div>
+        <input type="range" id="slat" min="0" max="30" step="0.5" value="0">
+        <div class="checks" style="grid-template-columns:1fr;margin-top:4px"><label><input type="checkbox" id="gap" checked> Slot open (gapped slat)</label></div>
+      </div>
+      <div class="row">
+        <div class="lbl"><span>Flap angle</span><output id="o-flap"></output></div>
+        <input type="range" id="flap" min="0" max="45" step="0.5" value="0">
+        <select id="ftype" style="margin-top:6px">
+          <option value="slotted">Slotted Fowler flap</option>
+          <option value="plain">Plain flap</option>
+        </select>
+      </div>
+
+      <h2>Wing section</h2>
+      <div class="row">
+        <select id="sect">
+          <optgroup label="NACA 4-digit">
+            <option value="naca:0,40,12">NACA 0012 · symmetric</option>
+            <option value="naca:2,40,12">NACA 2412 · Cessna 172</option>
+            <option value="naca:2,20,15">NACA 2215 · DC-3 root</option>
+            <option value="naca:4,40,12">NACA 4412 · high lift</option>
+            <option value="naca:6,40,9">NACA 6409 · thin, heavily cambered</option>
+            <option value="naca:0,40,6">NACA 0006 · thin</option>
+            <option value="naca:0,40,21">NACA 0021 · thick</option>
+            <option value="naca:0,40,1">Flat plate</option>
+            <option value="naca:-4,40,12">NACA 4412 upside down</option>
+          </optgroup>
+          <optgroup label="Published sections">
+            <option value="data:sc20410">NASA SC(2)-0410 supercritical</option>
+            <option value="data:sc20610">NASA SC(2)-0610 supercritical</option>
+            <option value="data:sc20612">NASA SC(2)-0612 supercritical</option>
+            <option value="data:sc20712">NASA SC(2)-0712 supercritical</option>
+            <option value="data:sc20714">NASA SC(2)-0714 supercritical</option>
+            <option value="data:rae2822">RAE 2822 transonic</option>
+            <option value="data:b737b">Boeing 737 midspan</option>
+            <option value="data:b737d">Boeing 737 outboard</option>
+            <option value="data:p51droot">P-51D Mustang root</option>
+            <option value="data:clarky">Clark Y</option>
+          </optgroup>
           <option value="custom" hidden>Custom</option>
         </select>
         <canvas class="shape" id="shape"></canvas>
@@ -226,7 +281,7 @@
         <input type="range" id="m" min="-9" max="9" step="0.1" value="4">
         <div class="note">How curved the wing is. Negative curves it the other way.</div>
       </div>
-      <div class="row">
+      <div class="row" id="pRow">
         <div class="lbl"><span>Position of max camber</span><output id="o-p"></output></div>
         <input type="range" id="p" min="10" max="90" step="1" value="40">
       </div>
@@ -238,20 +293,24 @@
       <h2>Flight conditions</h2>
       <div class="row">
         <div class="lbl"><span>Airspeed V<sub>∞</sub></span><output id="o-v"></output></div>
-        <input type="range" id="v" min="5" max="120" step="1" value="50">
+        <input type="range" id="v" min="5" max="260" step="1" value="50">
       </div>
       <div class="row">
         <div class="lbl"><span>Altitude</span><output id="o-h"></output></div>
-        <input type="range" id="h" min="0" max="12000" step="100" value="0">
+        <input type="range" id="h" min="0" max="13000" step="10" value="0">
         <div class="note" id="n-rho"></div>
       </div>
       <div class="row">
+        <div class="lbl"><span>Weight</span><output id="o-w"></output></div>
+        <input type="range" id="w" min="0" max="1000" step="1" value="500">
+      </div>
+      <div class="row">
         <div class="lbl"><span>Wing area S</span><output id="o-s"></output></div>
-        <input type="range" id="s" min="1" max="120" step="0.5" value="16">
+        <input type="range" id="s" min="0" max="1000" step="1" value="400">
       </div>
       <div class="row">
         <div class="lbl"><span>Chord c</span><output id="o-c"></output></div>
-        <input type="range" id="c" min="0.2" max="6" step="0.05" value="1.5">
+        <input type="range" id="c" min="0.2" max="15" step="0.05" value="1.5">
         <div class="note" id="n-span"></div>
       </div>
       <div class="row checks" style="grid-template-columns:1fr">
@@ -288,10 +347,15 @@
         <p>That is ideal, frictionless flow, which never stalls. On top of it the numbers use a simple model of the real air: skin friction from the Reynolds number, a little loss of lift from the boundary layer, and <b>stall</b>, where the flow tears away from the top surface and the wing ends up acting like a flat plate. Once that happens the picture adds a turbulent, separated wake.</p>
         <p>With "Finite wing" on, the span is <i>S</i>/<i>c</i> and air spilling round the tips adds <b>induced drag</b> <i>C<sub>L</sub></i>²/(π e AR) and lowers the effective angle of attack.</p>
         <p><i>C<sub>M</sub></i> is taken about the quarter-chord point (the pivot); a negative value pitches the nose down.</p>
+        <p><b>Slats and flaps</b> are separate panelled bodies, each with its own Kutta condition, so the air really flows through the slots between them. Slats delay stall to a higher angle; flaps add camber and chord, so you get more lift at every angle. Real boundary layers only deliver part of the ideal-flow gain, so the lift increment is scaled by a flap effectiveness factor, and flaps add drag.</p>
+        <p><b>Aircraft</b> use their published wing area, span, weights and speeds. Modern airliner wing sections are secret, so they use a public NASA supercritical section of similar thickness. Flap and slat angles per lever position are approximate. Lift here is the wing alone; the real fuselage and tail change the numbers a bit.</p>
+        <p>Above Mach 0.3 the lift is scaled up by the Prandtl–Glauert factor 1/√(1−M²), held at its Mach 0.7 value beyond that. Shock waves at airliner cruise speeds are not modelled.</p>
       </details>
     </aside>
   </div>
 </div>
+<script src="airfoils.js"></script>
+<script src="aircraft.js"></script>
 <script src="aero.js"></script>
 <script src="app.js"></script>
 </body>
